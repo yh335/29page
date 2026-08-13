@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>얼마나 걸릴까? 길찾기 대화 퀴즈</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Noto+Sans+KR:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans KR', 'Noto Sans JP', sans-serif;
+            background-color: #eff6ff; /* 부드러운 하늘색 배경 */
+            touch-action: manipulation;
+        }
+        
+        .mobile-container {
+            max-width: 480px;
+            margin: 0 auto;
+            min-height: 100vh;
+            background-color: #ffffff;
+            box-shadow: 0 0 20px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 정답 시 반짝반짝 효과 */
+        @keyframes blink-green {
+            0%, 50%, 100% { background-color: #dcfce7; border-color: #22c55e; color: #15803d; }
+            25%, 75% { background-color: #ffffff; border-color: #e5e7eb; color: #374151; }
+        }
+        .animate-blink {
+            animation: blink-green 0.8s ease-in-out;
+            background-color: #dcfce7 !important; 
+            border-color: #22c55e !important; 
+            color: #15803d !important;
+        }
+
+        /* 오답 시 흔들흔들 효과 */
+        @keyframes shake-red {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-5px); }
+            40%, 80% { transform: translateX(5px); }
+        }
+        .animate-shake {
+            animation: shake-red 0.5s ease-in-out;
+            background-color: #fee2e2 !important; 
+            border-color: #ef4444 !important; 
+            color: #b91c1c !important;
+        }
+
+        /* 채팅 말풍선 꼬리 */
+        .chat-bubble-left::before {
+            content: "";
+            position: absolute;
+            top: 15px;
+            left: -8px;
+            border-width: 8px 10px 8px 0;
+            border-style: solid;
+            border-color: transparent #f3f4f6 transparent transparent;
+        }
+        
+        .chat-bubble-right::after {
+            content: "";
+            position: absolute;
+            top: 15px;
+            right: -8px;
+            border-width: 8px 0 8px 10px;
+            border-style: solid;
+            border-color: transparent transparent transparent #fdf2f8;
+        }
+
+        .category-btn {
+            transition: all 0.2s;
+        }
+        .category-btn.selected {
+            background-color: #3b82f6; /* blue-500 */
+            color: white;
+            border-color: #2563eb; /* blue-600 */
+            transform: scale(1.05);
+            box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.5);
+        }
+
+        /* 단어 중간에 줄바꿈 방지 */
+        .break-keep {
+            word-break: keep-all;
+        }
+
+        /* 캐릭터 정답 애니메이션 */
+        @keyframes bounce-smile {
+            0%, 100% { transform: translateY(0) scale(1); filter: drop-shadow(0 4px 3px rgb(0 0 0 / 0.07)); }
+            50% { transform: translateY(-5px) scale(1.05); filter: drop-shadow(0 0 15px rgba(251, 191, 36, 0.8)); }
+        }
+        .animate-bounce-smile {
+            animation: bounce-smile 0.8s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <div class="mobile-container bg-gradient-to-b from-slate-50 to-blue-50">
+        
+        <!-- 1. 시작 화면 -->
+        <div id="start-screen" class="flex flex-col items-center justify-center flex-1 p-6 text-center">
+            <div class="w-24 h-24 bg-white rounded-3xl flex items-center justify-center mb-6 shadow-xl border border-blue-100">
+                <i class="fa-solid fa-map-location-dot text-5xl text-blue-500"></i>
+            </div>
+            <h1 class="text-3xl font-extrabold text-gray-800 mb-2 break-keep">얼마나 걸릴까?</h1>
+            <p class="text-gray-500 mb-8 break-keep leading-relaxed">친구의 대답을 듣고<br>길찾기 정보를 맞춰보세요!<br><span class="text-xs">(교과서 30~39쪽)</span></p>
+            
+            <button onclick="startQuiz()" class="w-full py-4 bg-gradient-to-r from-blue-500 to-indigo-500 text-white rounded-2xl font-bold text-lg shadow-lg hover:opacity-90 active:scale-95 transition-all flex items-center justify-center gap-2">
+                <i class="fa-solid fa-play"></i> 퀴즈 시작하기
+            </button>
+            <p class="text-xs text-gray-400 mt-6"><i class="fa-solid fa-volume-high"></i> 소리를 켜고 진행해주세요!</p>
+        </div>
+
+        <!-- 2. 퀴즈 화면 -->
+        <div id="quiz-screen" class="hidden flex-col h-full bg-slate-50/50">
+            <!-- 상단 상태바 -->
+            <div class="bg-white/80 backdrop-blur-md p-3 flex justify-between items-center shadow-sm z-10 border-b border-gray-100">
+                <div class="bg-blue-100 px-4 py-1.5 rounded-full text-sm font-bold text-blue-700 shadow-inner">
+                    Stage <span id="current-stage">1</span> / 10
+                </div>
+            </div>
+            
+            <!-- 진행률 바 -->
+            <div class="h-1.5 w-full bg-gray-200">
+                <div id="progress-bar" class="h-full bg-gradient-to-r from-blue-400 to-indigo-500 transition-all duration-300" style="width: 0%;"></div>
+            </div>
+
+            <!-- 대화 영역 -->
+            <div class="p-3 flex flex-col gap-3 bg-white/60 shadow-sm pb-4" id="chat-container">
+                <!-- A의 질문 -->
+                <div class="flex gap-2.5 items-start fade-in">
+                    <!-- 남자아이 일러스트 SVG -->
+                    <div class="w-12 h-12 flex-shrink-0 drop-shadow-md">
+                        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="50" cy="50" r="50" fill="#E0F2FE"/>
+                            <path d="M 20 100 C 20 65, 80 65, 80 100" fill="#0284C7"/>
+                            <circle cx="50" cy="45" r="25" fill="#FFEDD5"/>
+                            <path d="M 25 45 C 25 10, 75 10, 75 45 C 75 30, 25 30, 25 45" fill="#0F172A"/>
+                            <circle cx="40" cy="45" r="3" fill="#1E293B"/>
+                            <circle cx="60" cy="45" r="3" fill="#1E293B"/>
+                            <path d="M 45 55 Q 50 60 55 55" fill="none" stroke="#1E293B" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <div class="bg-white p-3 rounded-2xl rounded-tl-none relative shadow-sm border border-gray-100 max-w-[75%]">
+                        <p class="font-bold text-xs text-blue-600 mb-1">친구 A</p>
+                        <p class="leading-snug text-gray-800 break-keep font-medium text-sm md:text-base" id="chat-q">ここから どのくらい かかる？</p>
+                        <p class="text-[11px] text-gray-400 mt-0.5 break-keep">(여기서부터 얼마나 걸려?)</p>
+                    </div>
+                </div>
+
+                <!-- B의 대답 -->
+                <div class="flex gap-2.5 items-start flex-row-reverse fade-in" style="animation-delay: 0.2s; animation-fill-mode: both;">
+                    <!-- 여자아이 일러스트 SVG -->
+                    <div class="w-12 h-12 flex-shrink-0 drop-shadow-md transition-all duration-300" id="char-b-container">
+                        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="50" cy="50" r="50" fill="#FCE7F3"/>
+                            <path d="M 20 100 C 20 65, 80 65, 80 100" fill="#DB2777"/>
+                            <path d="M 15 60 C 10 90, 90 90, 85 60" fill="#78350F"/>
+                            <circle cx="50" cy="45" r="25" fill="#FFEDD5"/>
+                            <path d="M 25 45 C 25 10, 75 10, 75 45 C 75 35, 50 25, 25 45" fill="#78350F"/>
+                            
+                            <!-- 기본 표정 -->
+                            <g id="face-default">
+                                <circle cx="40" cy="45" r="3" fill="#1E293B"/>
+                                <circle cx="60" cy="45" r="3" fill="#1E293B"/>
+                                <path d="M 47 55 Q 50 58 53 55" fill="none" stroke="#1E293B" stroke-width="2" stroke-linecap="round"/>
+                            </g>
+                            
+                            <!-- 웃는 표정 + 반짝이 -->
+                            <g id="face-smile" style="display: none;">
+                                <path d="M 36 45 Q 40 40 44 45" fill="none" stroke="#1E293B" stroke-width="2" stroke-linecap="round"/>
+                                <path d="M 56 45 Q 60 40 64 45" fill="none" stroke="#1E293B" stroke-width="2" stroke-linecap="round"/>
+                                <path d="M 45 54 Q 50 63 55 54 Z" fill="#DB2777"/>
+                                <!-- 반짝이 이펙트 -->
+                                <path d="M 20 20 Q 20 25 15 25 Q 20 25 20 30 Q 20 25 25 25 Q 20 25 20 20" fill="#FBBF24"/>
+                                <path d="M 80 22 Q 80 27 75 27 Q 80 27 80 32 Q 80 27 85 27 Q 80 27 80 22" fill="#FBBF24"/>
+                            </g>
+                            
+                            <!-- 우는 표정 -->
+                            <g id="face-sad" style="display: none;">
+                                <path d="M 36 44 Q 40 48 44 44" fill="none" stroke="#1E293B" stroke-width="2" stroke-linecap="round"/>
+                                <path d="M 56 44 Q 60 48 64 44" fill="none" stroke="#1E293B" stroke-width="2" stroke-linecap="round"/>
+                                <path d="M 47 58 Q 50 54 53 58" fill="none" stroke="#1E293B" stroke-width="2" stroke-linecap="round"/>
+                                <path d="M 38 48 Q 40 55 42 48 Z" fill="#3B82F6"/>
+                                <path d="M 58 48 Q 60 55 62 48 Z" fill="#3B82F6"/>
+                            </g>
+                        </svg>
+                    </div>
+                    <div class="bg-gradient-to-br from-pink-50 to-pink-100 p-3 rounded-2xl rounded-tr-none relative shadow-sm border border-pink-100 max-w-[75%]">
+                        <div class="flex justify-between items-center mb-1 gap-3">
+                            <p class="font-bold text-xs text-pink-600">친구 B</p>
+                            <button onclick="playBVoice()" class="w-7 h-7 rounded-full bg-white text-pink-500 shadow-sm flex items-center justify-center hover:bg-pink-50 hover:scale-110 transition-transform active:scale-95">
+                                <i class="fa-solid fa-volume-high text-xs"></i>
+                            </button>
+                        </div>
+                        <!-- 단어 잘림 방지(break-keep) 적용 -->
+                        <p class="leading-snug font-bold text-lg md:text-xl text-gray-800 break-keep mt-1" id="chat-a-jp">...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 선택 영역 (간격을 좁혀 한 화면에 들어가도록 조정) -->
+            <div class="flex-1 p-3 flex flex-col gap-2.5 overflow-y-auto" id="selection-container">
+                
+                <!-- 1. 장소 선택 -->
+                <div class="bg-white/80 backdrop-blur-md p-3 rounded-2xl shadow-sm border border-gray-100">
+                    <h3 class="font-bold text-gray-700 mb-2 flex items-center gap-2 text-xs md:text-sm">
+                        <div class="w-6 h-6 rounded-full bg-red-100 text-red-500 flex items-center justify-center"><i class="fa-solid fa-location-dot text-[10px]"></i></div> 1. 장소는 어디인가요?
+                    </h3>
+                    <div class="grid grid-cols-3 gap-2" id="options-place">
+                        <!-- 버튼 생성됨 -->
+                    </div>
+                </div>
+
+                <!-- 2. 이동수단 선택 -->
+                <div class="bg-white/80 backdrop-blur-md p-3 rounded-2xl shadow-sm border border-gray-100">
+                    <h3 class="font-bold text-gray-700 mb-2 flex items-center gap-2 text-xs md:text-sm">
+                        <div class="w-6 h-6 rounded-full bg-blue-100 text-blue-500 flex items-center justify-center"><i class="fa-solid fa-bus text-[10px]"></i></div> 2. 어떻게 가나요?
+                    </h3>
+                    <div class="grid grid-cols-3 gap-2" id="options-transport">
+                        <!-- 버튼 생성됨 -->
+                    </div>
+                </div>
+
+                <!-- 3. 시간 선택 -->
+                <div class="bg-white/80 backdrop-blur-md p-3 rounded-2xl shadow-sm border border-gray-100">
+                    <h3 class="font-bold text-gray-700 mb-2 flex items-center gap-2 text-xs md:text-sm">
+                        <div class="w-6 h-6 rounded-full bg-green-100 text-green-500 flex items-center justify-center"><i class="fa-solid fa-clock text-[10px]"></i></div> 3. 얼마나 걸리나요?
+                    </h3>
+                    <div class="grid grid-cols-3 gap-2" id="options-time">
+                        <!-- 버튼 생성됨 -->
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- 제출 버튼 -->
+            <div class="p-3 bg-white/90 backdrop-blur-sm border-t border-gray-100 z-10">
+                <button id="submit-btn" onclick="checkAnswer()" class="w-full py-3.5 bg-gray-300 text-gray-500 rounded-2xl font-bold text-base md:text-lg transition-all" disabled>
+                    정보를 모두 선택해주세요
+                </button>
+            </div>
+        </div>
+
+        <!-- 3. 결과 화면 -->
+        <div id="result-screen" class="hidden flex-col items-center justify-center flex-1 p-6 text-center">
+            <div id="result-icon" class="text-7xl mb-6 drop-shadow-lg">🎉</div>
+            <h2 class="text-3xl font-extrabold text-gray-800 mb-3 break-keep">길찾기 마스터!</h2>
+            <p class="text-lg text-gray-600 mb-8 break-keep">모든 대화를 완벽하게 이해했어요!</p>
+            
+            <button onclick="location.reload()" class="w-full py-4 bg-gradient-to-r from-blue-500 to-indigo-500 text-white rounded-2xl font-bold text-lg shadow-lg hover:opacity-90 transition-all">
+                <i class="fa-solid fa-rotate-right mr-2"></i> 다시 도전하기
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // 데이터 소스
+        const allPlaces = [
+            { id: 'p1', ja: 'わたしの うち', ko: '우리 집' },
+            { id: 'p2', ja: 'バスてい', ko: '버스 정류장' },
+            { id: 'p3', ja: 'びょういん', ko: '병원' },
+            { id: 'p4', ja: 'くうこう', ko: '공항' },
+            { id: 'p5', ja: 'スーパー', ko: '슈퍼마켓' },
+            { id: 'p6', ja: 'ホテル', ko: '호텔' },
+            { id: 'p7', ja: 'カフェ', ko: '카페' },
+            { id: 'p8', ja: 'コンビニ', ko: '편의점' },
+            { id: 'p9', ja: 'えいがかん', ko: '영화관' },
+            { id: 'p10', ja: 'がっこう', ko: '학교' }
+        ];
+
+        const allTransports = [
+            { id: 't1', ja: 'しんかんせん', ko: '신칸센', hasDe: true },
+            { id: 't2', ja: 'バス', ko: '버스', hasDe: true },
+            { id: 't3', ja: 'じてんしゃ', ko: '자전거', hasDe: true },
+            { id: 't4', ja: 'でんしゃ', ko: '전철', hasDe: true },
+            { id: 't5', ja: 'タクシー', ko: '택시', hasDe: true },
+            { id: 't6', ja: 'くるま', ko: '자동차', hasDe: true },
+            { id: 't7', ja: 'あるいて', ko: '걸어서', hasDe: false } // 걸어서는 'で'가 붙지 않음
+        ];
+
+        const allTimes = [
+            { id: 'tm1', ja: 'じゅっぷん', ko: '10분' },
+            { id: 'tm2', ja: 'にじゅっぷん', ko: '20분' },
+            { id: 'tm3', ja: 'さんじゅっぷん', ko: '30분' },
+            { id: 'tm4', ja: 'よんじゅっぷん', ko: '40분' },
+            { id: 'tm5', ja: 'ごじゅっぷん', ko: '50분' }
+        ];
+
+        // 10개 스테이지 데이터 구성
+        const stageDataList = [
+            { place: allPlaces[0], transport: allTransports[0], time: allTimes[0] }, // 우리집, 신칸센, 10분
+            { place: allPlaces[1], transport: allTransports[1], time: allTimes[1] }, // 버스정류장, 버스, 20분
+            { place: allPlaces[2], transport: allTransports[2], time: allTimes[2] }, // 병원, 자전거, 30분
+            { place: allPlaces[3], transport: allTransports[3], time: allTimes[3] }, // 공항, 전철, 40분
+            { place: allPlaces[4], transport: allTransports[4], time: allTimes[4] }, // 슈퍼마켓, 택시, 50분
+            { place: allPlaces[5], transport: allTransports[5], time: allTimes[0] }, // 호텔, 자동차, 10분
+            { place: allPlaces[6], transport: allTransports[6], time: allTimes[1] }, // 카페, 걸어서, 20분
+            { place: allPlaces[7], transport: allTransports[2], time: allTimes[2] }, // 편의점, 자전거, 30분
+            { place: allPlaces[8], transport: allTransports[1], time: allTimes[3] }, // 영화관, 버스, 40분
+            { place: allPlaces[9], transport: allTransports[3], time: allTimes[4] }  // 학교, 전철, 50분
+        ];
+
+        let currentStageIndex = 0;
+        let selectedOptions = { place: null, transport: null, time: null };
+        let displayText = "";
+        let ttsText = "";
+
+        // 배열 섞기 유틸리티
+        function shuffleArray(array) {
+            let curId = array.length;
+            while (0 !== curId) {
+                let randId = Math.floor(Math.random() * curId);
+                curId -= 1;
+                let tmp = array[curId];
+                array[curId] = array[randId];
+                array[randId] = tmp;
+            }
+            return array;
+        }
+
+        // TTS 기능
+        function speakText(text, lang = 'ja-JP') {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = lang;
+                utterance.rate = 0.9;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function startQuiz() {
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('quiz-screen').style.display = 'flex';
+            currentStageIndex = 0;
+            loadStage();
+        }
+
+        // 캐릭터 표정 업데이트 함수
+        function setFace(type) {
+            document.getElementById('face-default').style.display = 'none';
+            document.getElementById('face-smile').style.display = 'none';
+            document.getElementById('face-sad').style.display = 'none';
+            
+            const charContainer = document.getElementById('char-b-container');
+            charContainer.classList.remove('animate-bounce-smile', 'animate-shake');
+
+            if (type === 'smile') {
+                document.getElementById('face-smile').style.display = 'block';
+                charContainer.classList.add('animate-bounce-smile');
+            } else if (type === 'sad') {
+                document.getElementById('face-sad').style.display = 'block';
+                charContainer.classList.add('animate-shake');
+            } else {
+                document.getElementById('face-default').style.display = 'block';
+            }
+        }
+
+        function loadStage() {
+            // 초기화
+            selectedOptions = { place: null, transport: null, time: null };
+            updateSubmitButton();
+
+            // 표정 초기화
+            setFace('default');
+
+            const stage = stageDataList[currentStageIndex];
+            document.getElementById('current-stage').innerText = currentStageIndex + 1;
+            
+            // 프로그레스 바
+            const progressPercentage = ((currentStageIndex) / 10) * 100;
+            document.getElementById('progress-bar').style.width = `${progressPercentage}%`;
+
+            // B의 대사 생성 (TTS를 위해 쉼표 추가)
+            const deParticle = stage.transport.hasDe ? 'で' : '';
+            
+            // 1. 화면 표시용 (단어 잘림 방지 적용)
+            displayText = `${stage.place.ja}までは ${stage.transport.ja}${deParticle} ${stage.time.ja}ぐらい かかるよ。`;
+            document.getElementById('chat-a-jp').innerText = displayText;
+
+            // 2. 음성 출력용 (확실하게 끊어 읽게 하기 위해 반점(、)과 띄어쓰기 추가)
+            ttsText = `${stage.place.ja}までは、 ${stage.transport.ja}${deParticle}、 ${stage.time.ja}ぐらい かかるよ。`;
+
+            // 선택지 생성 함수
+            generateOptions('place', stage.place, allPlaces);
+            generateOptions('transport', stage.transport, allTransports);
+            generateOptions('time', stage.time, allTimes);
+
+            // 채팅 등장 애니메이션 리셋
+            const chatBox = document.getElementById('chat-container');
+            chatBox.classList.remove('fade-in');
+            void chatBox.offsetWidth;
+            chatBox.classList.add('fade-in');
+        }
+
+        function playBVoice() {
+            // 쉼표가 들어간 텍스트로 읽기
+            speakText(ttsText, 'ja-JP');
+        }
+
+        function generateOptions(category, correctItem, allItems) {
+            // 정답 1개 + 오답 2개 추출
+            const wrongItems = allItems.filter(item => item.id !== correctItem.id);
+            const shuffledWrong = shuffleArray([...wrongItems]);
+            
+            const finalOptions = [correctItem, shuffledWrong[0], shuffledWrong[1]];
+            shuffleArray(finalOptions);
+
+            const container = document.getElementById(`options-${category}`);
+            container.innerHTML = '';
+
+            finalOptions.forEach(option => {
+                const btn = document.createElement('button');
+                // 한 화면에 들어가도록 높이(h-14)와 패딩 축소, 디자인 개선
+                btn.className = 'category-btn bg-white border border-gray-200 text-gray-700 rounded-xl p-1.5 text-xs md:text-sm font-medium shadow-sm hover:bg-blue-50 hover:border-blue-300 flex items-center justify-center h-12 md:h-14';
+                
+                // 한국어 뜻만 표시 (일본어 제외)
+                btn.innerHTML = `
+                    <span class="font-bold text-[14px] md:text-base">${option.ko}</span>
+                `;
+                
+                btn.onclick = () => selectOption(category, option, btn);
+                container.appendChild(btn);
+            });
+        }
+
+        function selectOption(category, option, btnElement) {
+            // 같은 카테고리의 모든 버튼 선택 해제
+            const siblings = btnElement.parentElement.querySelectorAll('button');
+            siblings.forEach(btn => btn.classList.remove('selected'));
+            
+            // 클릭된 버튼 선택 표시
+            btnElement.classList.add('selected');
+            
+            // 상태 저장
+            selectedOptions[category] = option;
+            
+            updateSubmitButton();
+        }
+
+        function updateSubmitButton() {
+            const btn = document.getElementById('submit-btn');
+            if (selectedOptions.place && selectedOptions.transport && selectedOptions.time) {
+                btn.disabled = false;
+                // 세련된 그라데이션 버튼으로 변경
+                btn.className = 'w-full py-3.5 bg-gradient-to-r from-blue-500 to-indigo-500 text-white rounded-2xl font-bold text-base md:text-lg shadow-lg hover:opacity-90 transition-all animate-pulse';
+                btn.innerText = '정답 확인하기';
+            } else {
+                btn.disabled = true;
+                btn.className = 'w-full py-3.5 bg-gray-300 text-gray-500 rounded-2xl font-bold text-base md:text-lg transition-all';
+                btn.innerText = '정보를 모두 선택해주세요';
+            }
+        }
+
+        function checkAnswer() {
+            const stage = stageDataList[currentStageIndex];
+            
+            const isPlaceCorrect = selectedOptions.place.id === stage.place.id;
+            const isTransportCorrect = selectedOptions.transport.id === stage.transport.id;
+            const isTimeCorrect = selectedOptions.time.id === stage.time.id;
+
+            if (isPlaceCorrect && isTransportCorrect && isTimeCorrect) {
+                // 정답 처리
+                const submitBtn = document.getElementById('submit-btn');
+                submitBtn.classList.remove('bg-gradient-to-r', 'from-blue-500', 'to-indigo-500', 'animate-pulse');
+                submitBtn.classList.add('animate-blink');
+                submitBtn.innerText = '정답입니다! 👏';
+                
+                setFace('smile'); // 정답일 때 웃고 반짝임
+
+                speakText("ピンポン！", 'ja-JP'); // 딩동댕 느낌
+
+                setTimeout(() => {
+                    currentStageIndex++;
+                    if (currentStageIndex < stageDataList.length) {
+                        loadStage();
+                    } else {
+                        showResult();
+                    }
+                }, 1500);
+
+            } else {
+                // 오답 처리
+                const submitBtn = document.getElementById('submit-btn');
+                submitBtn.classList.remove('bg-gradient-to-r', 'from-blue-500', 'to-indigo-500', 'animate-pulse');
+                submitBtn.classList.add('animate-shake');
+                submitBtn.innerText = '다시 들어보고 수정해보세요!';
+                
+                setFace('sad'); // 틀렸을 때 우는 표정
+
+                // 틀린 카테고리의 버튼 흔들기 효과 추가
+                if(!isPlaceCorrect) document.getElementById('options-place').classList.add('animate-shake');
+                if(!isTransportCorrect) document.getElementById('options-transport').classList.add('animate-shake');
+                if(!isTimeCorrect) document.getElementById('options-time').classList.add('animate-shake');
+
+                setTimeout(() => {
+                    submitBtn.classList.remove('animate-shake');
+                    submitBtn.classList.add('bg-gradient-to-r', 'from-blue-500', 'to-indigo-500', 'animate-pulse');
+                    submitBtn.innerText = '정답 확인하기';
+                    
+                    setFace('default'); // 800ms 후 다시 기본 표정으로
+                    
+                    document.getElementById('options-place').classList.remove('animate-shake');
+                    document.getElementById('options-transport').classList.remove('animate-shake');
+                    document.getElementById('options-time').classList.remove('animate-shake');
+                }, 800);
+            }
+        }
+
+        function showResult() {
+            document.getElementById('quiz-screen').style.display = 'none';
+            document.getElementById('result-screen').style.display = 'flex';
+            speakText("축하합니다! 길찾기 마스터가 되셨습니다.", 'ko-KR');
+        }
+    </script>
+</body>
+</html>
